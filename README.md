@@ -23,6 +23,16 @@ La mappa dei parametri segue DSynkant di Nil Geisweiller (https://github.com/nge
 - Il display mostra il parametro che stai muovendo e il suo valore. Doppio clic su un cursore lo riporta al valore iniziale.
 - LOAD SYX carica un banco, CLEAR lo svuota. Il banco importato resta salvato nel progetto della DAW.
 
+## Onde PCM originali della D-50 (uso personale)
+
+Di serie LA-91 suona onde PCM generate da zero. Se sul computer ci sono le due ROM PCM della propria D-50, all'avvio usa quelle: le onde 1-76 diventano le originali e sul pannello si accende il LED verde "PCM ROM D-50".
+
+- Cartella: `Documenti/MBStudio91/LA-91/` (Mac `~/Documents/MBStudio91/LA-91/`).
+- Due file: uno con `IC30` nel nome e uno con `IC29` nel nome, 256 KB ciascuno. Va bene anche la lettura da 512 KB con la stessa metà ripetuta due volte.
+- Nel repository e nei file compilati non c'è nessun dato Roland: c'è solo la mappa, cioè dove inizia ogni onda, quanto è lunga, a che nota suona e quanti cicli ha il loop.
+
+La mappa è ricavata dai campioni, perché il firmware della D-50 non la contiene: i one-shot 1-47 finiscono a zero sul confine di un blocco da 2048 campioni, i loop 48-75 sono un blocco da 2048 con 4, 8 o 16 cicli esatti, il Noise (76) occupa gli ultimi 16384 campioni. L'intonazione di ogni one-shot è misurata sullo spettro e verificata con un secondo metodo; Hammer, Nails, Dirt, Breath e Guiro, che non hanno una nota, suonano a velocità originale sul Do centrale. Le onde 77-100 (Loop01-24) restano sequenze di loop costruite da LA-91, quindi solo simili alle originali.
+
 ## Limiti attuali (prototipo 0.1)
 
 - CHASE e i parametri MIDI di trasmissione non sono gestiti.

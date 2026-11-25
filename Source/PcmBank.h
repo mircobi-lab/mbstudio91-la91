@@ -25,14 +25,24 @@ public:
         std::vector<int> seq;                                         // sequenza: indici di loop
         float seqPeriod = 1.f;                                        // secondi per passo
         float gain = 1.f;
+        double rootHz = PcmBank::rootHz, sampleRate = oneShotRate;   // one-shot: intonazione e frequenza d'origine
+        double cycles = 1.0;                                          // loop: cicli contenuti nella tabella
     };
     const Wave& wave (int i) const { return waves[(size_t) juce::jlimit (0, numWaves - 1, i)]; }
 
-    // lettura di un loop: phase 0..1, freq in Hz (sceglie il livello senza aliasing)
+    // lettura di un loop: phase in cicli (si avvolge sui cicli della tabella), freq in Hz (sceglie il livello senza aliasing)
     float readLoop (int index, double phase, double freq, double sampleRate) const;
+
+    // ROM PCM originale della D-50 (IC30 + IC29), cercata in Documenti/MBStudio91/LA-91.
+    // Solo sul computer dell'utente: nel repository e nei file compilati non c'e' alcun dato Roland.
+    bool hasOriginalRom() const { return romLoaded; }
+    static juce::File romFolder();
 
 private:
     std::vector<Wave> waves;
+    bool romLoaded = false;
+    bool loadOriginalRom();
+    void buildTableFromSamples (Wave&, const std::vector<float>& data, double cycles);
     void makeOneShots();
     void makeLoops();
     void makeSequences();

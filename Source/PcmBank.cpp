@@ -232,6 +232,206 @@ PcmBank::PcmBank()
     makeOneShots();
     makeLoops();
     makeSequences();
+    romLoaded = loadOriginalRom();   // se c'e' la ROM della D-50, le onde 1-76 diventano quelle originali
+}
+
+// ------------------------------------------------------------------ ROM PCM originale della D-50
+namespace
+{
+// Mappa delle onde 1-76 nella ROM (in campioni da 16 bit, ROM IC30 seguita da IC29), ricavata dai campioni:
+// i one-shot finiscono a zero sul confine di un blocco da 2048 e il successivo riparte con un attacco;
+// i loop sono un blocco da 2048 con un numero intero di cicli (tutta l'energia sui multipli di quel numero).
+// rootHz = intonazione misurata del one-shot a 32 kHz (Do centrale se il suono non ne ha una); cycles = cicli nel loop.
+struct RomWave { int start, length; double rootHz, cycles; };
+const RomWave romMap[76] = {
+    {      0,  4096,   125.488, 0.0 },   //  1 Marmba one-shot
+    {   4096,  4096,   508.789, 0.0 },   //  2 Vibes one-shot
+    {   8192,  4096,   236.599, 0.0 },   //  3 Xylo1 one-shot
+    {  12288,  4096,   499.023, 0.0 },   //  4 Xylo2 one-shot
+    {  16384,  8192,    63.477, 0.0 },   //  5 Log_Bs one-shot
+    {  24576,  2048,   261.626, 0.0 },   //  6 Hammer one-shot  (senza intonazione: velocita originale sul Do centrale)
+    {  26624,  2048,   501.961, 0.0 },   //  7 JpnDrm one-shot
+    {  28672,  2048,   491.700, 0.0 },   //  8 Kalmba one-shot
+    {  30720,  2048,   510.742, 0.0 },   //  9 Pluck one-shot
+    {  32768,  2048,   510.300, 0.0 },   // 10 Chink one-shot
+    {  34816,  2048,   955.224, 0.0 },   // 11 Agogo one-shot
+    {  36864,  4096,   688.172, 0.0 },   // 12 3angle one-shot
+    {  40960,  4096,  1347.368, 0.0 },   // 13 Bells one-shot
+    {  45056,  2048,   261.626, 0.0 },   // 14 Nails one-shot  (senza intonazione: velocita originale sul Do centrale)
+    {  47104,  2048,   252.441, 0.0 },   // 15 Pick one-shot
+    {  49152,  8192,    62.012, 0.0 },   // 16 Lpiano one-shot
+    {  57344,  8192,   250.977, 0.0 },   // 17 Mpiano one-shot
+    {  65536,  8192,   503.418, 0.0 },   // 18 Hpiano one-shot
+    {  73728,  8192,   125.977, 0.0 },   // 19 Harpsi one-shot
+    {  81920,  4096,  1002.441, 0.0 },   // 20 Harp one-shot
+    {  86016,  4096,   251.465, 0.0 },   // 21 OrgPrc one-shot
+    {  90112,  4096,   125.977, 0.0 },   // 22 Steel one-shot
+    {  94208,  4096,   250.488, 0.0 },   // 23 Nylon one-shot
+    {  98304,  4096,   125.500, 0.0 },   // 24 Eguit1 one-shot
+    { 102400,  4096,   250.000, 0.0 },   // 25 Eguit2 one-shot
+    { 106496,  4096,   261.626, 0.0 },   // 26 Dirt one-shot  (senza intonazione: velocita originale sul Do centrale)
+    { 110592,  4096,    62.500, 0.0 },   // 27 P_Bass one-shot
+    { 114688,  4096,    62.500, 0.0 },   // 28 Pop one-shot
+    { 118784,  4096,   125.000, 0.0 },   // 29 Thump one-shot
+    { 122880,  4096,   123.047, 0.0 },   // 30 Uprite one-shot
+    { 126976,  4096,   500.977, 0.0 },   // 31 Clarnt one-shot
+    { 131072,  4096,   261.626, 0.0 },   // 32 Breath one-shot  (senza intonazione: velocita originale sul Do centrale)
+    { 135168,  4096,   503.418, 0.0 },   // 33 Steam one-shot
+    { 139264,  4096,  1021.484, 0.0 },   // 34 FluteH one-shot
+    { 143360,  4096,   495.117, 0.0 },   // 35 FluteL one-shot
+    { 147456,  2048,   261.626, 0.0 },   // 36 Guiro one-shot  (senza intonazione: velocita originale sul Do centrale)
+    { 149504,  2048,  1005.859, 0.0 },   // 37 IndFlt one-shot
+    { 151552,  4096,  1009.766, 0.0 },   // 38 Harmo one-shot
+    { 155648,  2048,   259.300, 0.0 },   // 39 Lips1 one-shot
+    { 157696,  2048,   245.117, 0.0 },   // 40 Lips2 one-shot
+    { 159744,  4096,   992.188, 0.0 },   // 41 Trumpt one-shot
+    { 163840,  4096,   997.070, 0.0 },   // 42 Bones one-shot
+    { 167936,  4096,   126.953, 0.0 },   // 43 Contra one-shot
+    { 172032,  4096,   121.094, 0.0 },   // 44 Cello one-shot
+    { 176128,  4096,   503.418, 0.0 },   // 45 VioBow one-shot
+    { 180224,  4096,   992.248, 0.0 },   // 46 Violns one-shot
+    { 184320,  4096,   499.023, 0.0 },   // 47 Pizz one-shot
+    { 188416,  2048, 0.0,   4.0000 },   // 48 Drawbr loop
+    { 190464,  2048, 0.0,  16.0000 },   // 49 Horgan loop
+    { 192512,  2048, 0.0,   8.0000 },   // 50 Lorgan loop
+    { 194560,  2048, 0.0,  16.0000 },   // 51 EP_lp1 loop
+    { 196608,  2048, 0.0,   8.0000 },   // 52 EP_lp2 loop
+    { 198656,  2048, 0.0,   4.0000 },   // 53 CLAVlp loop
+    { 200704,  2048, 0.0,   4.0000 },   // 54 HC_lp loop
+    { 202752,  2048, 0.0,   4.0000 },   // 55 EB_lp1 loop
+    { 204800,  2048, 0.0,   8.0000 },   // 56 AB_lp loop
+    { 206848,  2048, 0.0,   4.0000 },   // 57 EB_lp2 loop
+    { 208896,  2048, 0.0,   4.0000 },   // 58 EB_lp3 loop
+    { 210944,  2048, 0.0,   8.0000 },   // 59 EG_lp loop
+    { 212992,  2048, 0.0,   4.0000 },   // 60 CELLlp loop
+    { 215040,  2048, 0.0,  16.0000 },   // 61 VIOLlp loop
+    { 217088,  2048, 0.0,   4.0000 },   // 62 Reedlp loop
+    { 219136,  2048, 0.0,   8.0000 },   // 63 SAXlp1 loop
+    { 221184,  2048, 0.0,  16.0000 },   // 64 SAXlp2 loop
+    { 223232,  2048, 0.0,  16.0000 },   // 65 Aah_lp loop
+    { 225280,  2048, 0.0,  16.0000 },   // 66 Ooh_lp loop
+    { 227328,  2048, 0.0,   8.0000 },   // 67 Manlp1 loop
+    { 229376,  2048, 0.0,  16.7440 },   // 68 Spect1 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 231424,  2048, 0.0,  16.7440 },   // 69 Spect2 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 233472,  2048, 0.0,  16.7440 },   // 70 Spect3 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 235520,  2048, 0.0,  16.7440 },   // 71 Spect4 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 237568,  2048, 0.0,  16.7440 },   // 72 Spect5 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 239616,  2048, 0.0,  16.7440 },   // 73 Spect6 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 241664,  2048, 0.0,  16.7440 },   // 74 Spect7 loop  (senza intonazione: velocita originale sul Do centrale)
+    { 243712,  2048, 0.0,   8.0000 },   // 75 Manlp2 loop
+    { 245760, 16384, 0.0, 133.9523 },   // 76 Noise loop  (velocita originale sul Do centrale)
+};
+constexpr double romRate = 32000.0;
+
+// Formato LA32 (lo stesso di MT-32, D-50, D-10/20/110): bit rimescolati sui fili della scheda e campione logaritmico.
+// Riordino e conversione come in Munt (mt32emu, LGPL 2.1+), riscritti qui.
+std::vector<float> decodeLa32 (const juce::MemoryBlock& ic30, const juce::MemoryBlock& ic29)
+{
+    static const int order[16] = { 0, 9, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 8 };
+    juce::MemoryBlock all (ic30);
+    all.append (ic29.getData(), ic29.getSize());
+    const auto* d = static_cast<const uint8_t*> (all.getData());
+    const size_t n = all.getSize() / 2;
+    std::vector<float> out (n);
+    for (size_t i = 0; i < n; ++i)
+    {
+        const uint8_t s = d[2 * i], c = d[2 * i + 1];
+        uint16_t w = 0;
+        for (int u = 0; u < 16; ++u)
+        {
+            const int o = order[u];
+            const int bit = o < 8 ? (s >> (7 - o)) & 1 : (c >> (7 - (o - 8))) & 1;
+            w = (uint16_t) (w | (bit << (15 - u)));
+        }
+        const double mag = std::exp2 (((double) (w & 32767) - 32787.0) / 2048.0);
+        out[i] = (float) ((w & 32768) ? -mag : mag);
+    }
+    return out;
+}
+
+// Una ROM da 256 KB; accetta anche la lettura da 512 KB con la stessa meta' ripetuta due volte
+bool readRomChip (const juce::File& f, juce::MemoryBlock& mb)
+{
+    if (! f.existsAsFile() || ! f.loadFileAsData (mb)) return false;
+    if (mb.getSize() == 524288 && std::memcmp (mb.getData(), static_cast<const char*> (mb.getData()) + 262144, 262144) == 0)
+        mb.setSize (262144);
+    return mb.getSize() == 262144;
+}
+
+juce::File findChip (const juce::File& folder, const char* tag)
+{
+    for (const auto& f : folder.findChildFiles (juce::File::findFiles, false, "*"))
+        if (f.getFileName().containsIgnoreCase (tag)) return f;
+    return {};
+}
+}
+
+juce::File PcmBank::romFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("MBStudio91").getChildFile ("LA-91");
+}
+
+bool PcmBank::loadOriginalRom()
+{
+    const auto folder = romFolder();
+    juce::MemoryBlock a, b;
+    if (! readRomChip (findChip (folder, "ic30"), a) || ! readRomChip (findChip (folder, "ic29"), b)) return false;
+    const auto pcm = decodeLa32 (a, b);
+    if (pcm.size() != 262144) return false;
+
+    for (int i = 0; i < 76; ++i)
+    {
+        const auto& m = romMap[i];
+        std::vector<float> s (pcm.begin() + m.start, pcm.begin() + m.start + m.length);
+        auto& w = waves[(size_t) i];
+        if (m.cycles == 0.0)
+        {
+            normalise (s);
+            w.kind = Kind::oneShot;
+            w.sample = std::move (s);
+            w.sample.push_back (0.f);          // punto di guardia per l'interpolazione
+            w.rootHz = m.rootHz;
+            w.sampleRate = romRate;
+            w.gain = 1.f;
+        }
+        else
+        {
+            buildTableFromSamples (w, s, m.cycles);
+            w.gain = 1.f;
+        }
+    }
+    return true;
+}
+
+// Tabella da un loop della ROM, con livelli a banda limitata: il livello lv tiene (512 >> lv) armoniche della nota
+void PcmBank::buildTableFromSamples (Wave& w, const std::vector<float>& src, double cycles)
+{
+    w.kind = Kind::loop;
+    w.cycles = cycles;
+    const int len = (int) src.size();
+    const int order = juce::roundToInt (std::log2 ((double) len));
+    juce::dsp::FFT fft (order);
+    std::vector<float> spec ((size_t) len * 2, 0.f);
+    std::copy (src.begin(), src.end(), spec.begin());
+    fft.performRealOnlyForwardTransform (spec.data());
+    float scale = 0;
+    for (int lv = 0; lv < numLevels; ++lv)
+    {
+        const int maxBin = std::min (len / 2 - 1, (int) std::floor ((512 >> lv) * cycles));
+        std::vector<float> data ((size_t) len * 2, 0.f);
+        for (int k = 1; k <= maxBin; ++k) { data[(size_t) k * 2] = spec[(size_t) k * 2]; data[(size_t) k * 2 + 1] = spec[(size_t) k * 2 + 1]; }
+        fft.performRealOnlyInverseTransform (data.data());
+        if (lv == 0)
+        {
+            float m = 1e-9f;
+            for (int i = 0; i < len; ++i) m = std::max (m, std::abs (data[(size_t) i]));
+            scale = .9f / m;
+        }
+        auto& t = w.levels[(size_t) lv];
+        t.assign ((size_t) len + 1, 0.f);
+        for (int i = 0; i < len; ++i) t[(size_t) i] = data[(size_t) i] * scale;
+        t[(size_t) len] = t[0];
+    }
 }
 
 void PcmBank::makeOneShots()
@@ -420,8 +620,11 @@ float PcmBank::readLoop (int index, double phase, double freq, double sampleRate
     const int lv = juce::jlimit (0, numLevels - 1, (int) std::ceil (std::log2 (512.0 / std::max (1.0, maxH))));
     const auto& t = w.levels[(size_t) lv];
     if (t.empty()) return 0.f;
-    const double p = (phase - std::floor (phase)) * tableSize;
-    const int i = (int) p;
+    // la tabella contiene w.cycles cicli: la fase (in cicli) si avvolge su quel numero
+    const int size = (int) t.size() - 1;
+    const double cyc = std::fmod (phase, w.cycles);
+    const double p = (cyc < 0 ? cyc + w.cycles : cyc) / w.cycles * size;
+    const int i = std::min ((int) p, size - 1);
     const float f = (float) (p - i);
     return t[(size_t) i] + (t[(size_t) i + 1] - t[(size_t) i]) * f;
 }

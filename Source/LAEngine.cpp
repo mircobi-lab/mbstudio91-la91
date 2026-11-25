@@ -497,7 +497,7 @@ void Synth::renderTone (Voice& v, ToneVoice& tv, float* out, int n, const PatchS
                 const auto& w = bank->wave (wi);
                 if (w.kind == PcmBank::Kind::oneShot)
                 {
-                    const double rate = p.freq / PcmBank::rootHz * PcmBank::oneShotRate / sr;
+                    const double rate = p.freq / w.rootHz * w.sampleRate / sr;   // intonazione d'origine di ogni onda
                     const int size = (int) w.sample.size();
                     for (int j = 0; j < len; ++j)
                     {
@@ -514,7 +514,7 @@ void Synth::renderTone (Voice& v, ToneVoice& tv, float* out, int n, const PatchS
                 else if (w.kind == PcmBank::Kind::loop)
                 {
                     const double inc = p.freq / sr;
-                    for (int j = 0; j < len; ++j) { s[j] = bank->readLoop (wi, p.phase, p.freq, sr) * w.gain; p.phase += inc; if (p.phase >= 1) p.phase -= 1; }
+                    for (int j = 0; j < len; ++j) { s[j] = bank->readLoop (wi, p.phase, p.freq, sr) * w.gain; p.phase += inc; if (p.phase >= 65536.0) p.phase -= 65536.0; }   // fase in cicli: le tabelle ne contengono 1-16
                 }
                 else
                 {
@@ -529,7 +529,7 @@ void Synth::renderTone (Voice& v, ToneVoice& tv, float* out, int n, const PatchS
                         float o = bank->readLoop (a, p.phase, p.freq, sr) * (1.f - xf);
                         if (xf > 0) o += bank->readLoop (b, p.phase, p.freq, sr) * xf;
                         s[j] = o;
-                        p.phase += inc; if (p.phase >= 1) p.phase -= 1;
+                        p.phase += inc; if (p.phase >= 65536.0) p.phase -= 65536.0;
                         p.seqTime += invSr;
                     }
                 }

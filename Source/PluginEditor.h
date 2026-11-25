@@ -1,4 +1,5 @@
 #pragma once
+#include "PcmBank.h"
 #include "PluginProcessor.h"
 #include "MBStudioLookAndFeel.h"
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -61,6 +62,7 @@ private:
     void setParamInt (const juce::String& id, int v);
     void updateButtons();
     void paintDiagram (juce::Graphics&, juce::Rectangle<float>);
+    juce::SharedResourcePointer<la91::PcmBank> pcmBank;   // per il LED della ROM originale
     void paintStructureTable (juce::Graphics&, juce::Rectangle<float>);   // le 7 structure, come sul pannello
     void timerCallback() override;
 };

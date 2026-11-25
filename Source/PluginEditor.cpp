@@ -317,6 +317,13 @@ void LA91Panel::paint (juce::Graphics& g)
     ui::paintBrand (g, { 18.f, 16.f, 300.f, 34.f }, "LA-91");
     ui::paintPrinted (g, { 18.f, 56.f, 300.f, 16.f }, "LINEAR SYNTHESIZER  -  PROGRAMMER", 14.f, juce::Justification::centredLeft, C::printDim);
     ui::paintPrinted (g, { 18.f, 76.f, 300.f, 14.f }, "ENGINE BASED ON DSYNKANT PARAMETER MAP", 11.f, juce::Justification::centredLeft, C::printDim.withAlpha (.7f));
+    {
+        // LED delle onde PCM: verde = ROM originale della D-50 trovata in Documenti/MBStudio91/LA-91
+        const bool rom = pcmBank->hasOriginalRom();
+        ui::paintLed (g, { 23.f, 101.f }, 3.5f, rom ? C::ledGreen : C::ledOff, rom ? 1.f : 0.f);
+        ui::paintPrinted (g, { 32.f, 94.f, 286.f, 14.f }, rom ? "PCM ROM D-50" : "PCM GENERATE  (ROM IN DOCUMENTI/MBSTUDIO91/LA-91)", 11.f,
+                          juce::Justification::centredLeft, rom ? C::print : C::printDim);
+    }
 
     // display
     const auto d = displayArea.toFloat();
