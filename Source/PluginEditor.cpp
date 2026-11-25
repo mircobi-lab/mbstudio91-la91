@@ -381,6 +381,14 @@ void LA91Panel::paint (juce::Graphics& g)
             else for (int l = 0; l < juce::jmin (2, lab.size()); ++l) g.drawText (lab[l], col.withY (col.getY() + 13.f * (float) l).withHeight (13.f), juce::Justification::centredTop, false);
         }
     }
+    // tabella delle 7 structure nello spazio libero della terza fila, a destra dei gruppi
+    {
+        float right = 0.f;
+        for (auto& gr : groups)
+            if (std::abs (gr.area.getY() - rowY[2]) < 2) right = juce::jmax (right, (float) gr.area.getRight());
+        const juce::Rectangle<float> st (right + 24.f, (float) rowY[2], (float) baseW - 14.f - (right + 24.f), (float) rowH);
+        if (st.getWidth() > 160.f) paintStructureTable (g, st);
+    }
     // logo impresso in basso a destra (sopra la tastiera)
     ui::paintLogo (g, { (float) baseW - 260.f, 824.f, 246.f, 16.f }, false, ui::Imprint::debossed, juce::Justification::centredRight);
 }
@@ -457,6 +465,69 @@ void LA91Panel::paintDiagram (juce::Graphics& g, juce::Rectangle<float> r)
     line ("SPLIT", "SPLIT");
     line ("REVERB", "REVTYPE");
     line ("OUTPUT", "OUTMODE");
+}
+
+void LA91Panel::paintStructureTable (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    // Le 7 structure della D-50 (P1, P2, ring modulator): 1 S+S, 2 S+RM, 3 P+S, 4 P+RM(S), 5 S+RM(P), 6 P+P, 7 P+RM(P)
+    static const bool pcm1[7] { false, false, true, true, false, true, true };
+    static const bool pcm2[7] { false, false, false, false, true, true, true };
+    static const bool ring[7] { false, true, false, true, true, false, true };
+    const int up = paramInt ("UC_STRUCT"), lo = paramInt ("LC_STRUCT");
+
+    ui::paintChip (g, { r.getX(), r.getY(), ui::chipWidth ("STRUCTURE 1-7", 16.f), 16.f }, "STRUCTURE 1-7", 14.f);
+    // legenda dei LED: blu = UPPER, verde = LOWER
+    ui::paintLed (g, { r.getRight() - 88.f, r.getY() + 8.f }, 2.5f, C::ledBlue, 1.f);
+    ui::paintPrinted (g, { r.getRight() - 82.f, r.getY(), 40.f, 16.f }, "UPPER", 11.f, juce::Justification::centredLeft, C::printDim);
+    ui::paintLed (g, { r.getRight() - 40.f, r.getY() + 8.f }, 2.5f, C::ledGreen, 1.f);
+    ui::paintPrinted (g, { r.getRight() - 34.f, r.getY(), 34.f, 16.f }, "LOWER", 11.f, juce::Justification::centredLeft, C::printDim);
+
+    auto grid = r.withTrimmedTop (22.f);
+    ui::paintRecess (g, grid);
+    grid = grid.reduced (4.f);
+    const float cw = grid.getWidth() / 4.f, ch = grid.getHeight() / 2.f;
+    for (int s = 0; s < 7; ++s)
+    {
+        auto cell = juce::Rectangle<float> (grid.getX() + (float) (s % 4) * cw, grid.getY() + (float) (s / 4) * ch, cw, ch).reduced (3.f, 2.f);
+        const bool isUp = s == up, isLo = s == lo, current = isUp || isLo;
+        if (current)
+        {
+            g.setColour (C::keyTop);
+            g.fillRect (cell);
+        }
+        const auto ink = current ? C::print : C::printDim.withAlpha (0.6f);
+        g.setColour (ink);
+        g.setFont (ui::Fonts::display (13.f));
+        auto head = cell.removeFromTop (14.f);
+        g.drawText (juce::String (s + 1), head, juce::Justification::centredLeft, false);
+        if (isUp) ui::paintLed (g, { head.getRight() - 14.f, head.getCentreY() }, 2.5f, C::ledBlue, 1.f);
+        if (isLo) ui::paintLed (g, { head.getRight() - 5.f, head.getCentreY() }, 2.5f, C::ledGreen, 1.f);
+
+        // due partial a sinistra, nodo a destra (+ = mix, RM = ring modulator)
+        const float bw = 17.f, bh = 11.f;
+        const juce::Rectangle<float> p1 (cell.getX() + 1.f, cell.getY() + 2.f, bw, bh), p2 (cell.getX() + 1.f, cell.getBottom() - bh - 2.f, bw, bh);
+        const juce::Point<float> node (cell.getX() + bw + 20.f, cell.getCentreY());
+        g.setFont (ui::Fonts::display (10.f));
+        for (int i = 0; i < 2; ++i)
+        {
+            const auto b = i == 0 ? p1 : p2;
+            g.drawRect (b, 0.8f);
+            g.drawText (((i == 0 ? pcm1[s] : pcm2[s]) ? "P" : "S") + juce::String (i + 1), b, juce::Justification::centred, false);
+            g.drawLine (b.getRight(), b.getCentreY(), node.x - 6.f, node.y, 0.9f);
+        }
+        g.drawEllipse (juce::Rectangle<float> (12.f, 12.f).withCentre (node), 0.9f);
+        g.setColour (ring[s] ? (current ? C::ledAmber : C::ledAmber.withAlpha (0.5f)) : ink);
+        g.drawText (ring[s] ? "RM" : "+", juce::Rectangle<float> (16.f, 12.f).withCentre (node), juce::Justification::centred, false);
+        g.setColour (ink);
+        if (ring[s])   // nelle structure con ring modulator esce anche P1 da solo, mixato all'uscita
+        {
+            const float jx = cell.getRight() - 10.f;
+            g.drawLine (p1.getRight(), p1.getY() + 2.f, jx, p1.getY() + 2.f, 0.7f);
+            g.drawLine (jx, p1.getY() + 2.f, jx, node.y, 0.7f);
+            g.fillEllipse (juce::Rectangle<float> (3.f, 3.f).withCentre ({ jx, node.y }));
+        }
+        g.drawArrow ({ node.x + 6.f, node.y, cell.getRight() - 2.f, node.y }, 0.9f, 4.f, 4.f);
+    }
 }
 
 // ================================================================================================ editor

@@ -61,6 +61,7 @@ private:
     void setParamInt (const juce::String& id, int v);
     void updateButtons();
     void paintDiagram (juce::Graphics&, juce::Rectangle<float>);
+    void paintStructureTable (juce::Graphics&, juce::Rectangle<float>);   // le 7 structure, come sul pannello
     void timerCallback() override;
 };
 
