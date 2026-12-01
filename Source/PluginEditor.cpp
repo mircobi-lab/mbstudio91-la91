@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 
+#include "MBStudioAccess.h"
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 using la91::Block;
@@ -200,7 +201,7 @@ void LA91Panel::reattach()
         const Block b = f->scope == Scope::partial ? partialBlock() : f->scope == Scope::common ? commonBlock() : Block::P;
         const auto id = la91::paramID (b, *f->def);
         f->slider.setDoubleClickReturnValue (true, f->def->def);
-        f->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.state, id, f->slider);
+        f->att = mbstudio::ui::attach<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.state, id, f->slider);
         mbstudio::midi::tag (f->slider, id);
         f->slider.setTooltip (juce::String (f->def->longName));
     }
@@ -546,6 +547,10 @@ LA91Editor::LA91Editor (LA91Processor& p) : AudioProcessorEditor (p), proc (p), 
     getConstrainer()->setFixedAspectRatio ((double) LA91Panel::baseW / LA91Panel::baseH);
     setResizeLimits (LA91Panel::baseW / 2, LA91Panel::baseH / 2, LA91Panel::baseW * 2, LA91Panel::baseH * 2);
     setSize ((int) (LA91Panel::baseW * .9), (int) (LA91Panel::baseH * .9));
+
+    // regole Apple: VoiceOver e Tab su tutti i controlli, menu standard nell'app Standalone del Mac
+    mbstudio::ui::makeAccessible (*this);
+    mbstudio::ui::installStandaloneMenu ();
 }
 
 LA91Editor::~LA91Editor() { setLookAndFeel (nullptr); }
