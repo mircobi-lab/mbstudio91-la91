@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "MBStudioAccess.h"
+#include "MBStudioLookAndFeel.h"
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 using la91::Block;
@@ -135,7 +136,7 @@ void LA91Panel::addGroup (const juce::String& title, Scope scope, const std::vec
         f->slider.onDragStart = [this, fp] { touched = fp->def->longName; };
         f->slider.onValueChange = [this, fp]
         {
-            touched = scopeTag (fp->scope) + " " + juce::String (fp->def->longName).toUpperCase();
+            touched = scopeTag (fp->scope) + " " + mbstudio::ui::upper (juce::String (fp->def->longName));
             touchedValue = la91::formatValue (fp->def->fmt, (int) std::lround (fp->slider.getValue()));
             repaint (displayArea);
         };
@@ -341,7 +342,7 @@ void LA91Panel::paint (juce::Graphics& g)
         const juce::String line3 = status.isNotEmpty() ? status : touched.isNotEmpty() ? touched + "  =  " + touchedValue : "VOICES " + juce::String (proc.synth.activeVoices()) + " / 16";
         g.setColour (status.isNotEmpty() ? C::ledAmber : C::print);
         g.setFont (ui::Fonts::label (14.f));
-        g.drawText (line3.toUpperCase(), in.withY (in.getY() + 52.f).withHeight (18.f), juce::Justification::centredLeft, true);
+        g.drawText (mbstudio::ui::upper (line3), in.withY (in.getY() + 52.f).withHeight (18.f), juce::Justification::centredLeft, true);
         ui::paintLed (g, { d.getRight() - 14.f, d.getY() + 12.f }, 3.5f, C::ledGreen, juce::jmin (1.f, proc.synth.getOutputLevel() * 3.f));
     }
     ui::paintPrinted (g, { 1140.f, 56.f, 160.f, 30.f }, "BANK  .SYX", 16.f, juce::Justification::centredLeft, C::printDim);
