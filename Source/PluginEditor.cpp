@@ -314,6 +314,16 @@ void LA91Panel::resized()
 void LA91Panel::paint (juce::Graphics& g)
 {
     ui::paintChassis (g, getLocalBounds());
+    // livrea: linea in alto che ricorda lo strumento originale (azzurro delle scritte del pannello della D-50)
+    {
+        struct Part { juce::Colour c; float weight; };
+        const Part parts[] = { { juce::Colour (0xff6ec6f0), 1.f } };
+        const float w = (float) getWidth(), h = 4.f;
+        float total = 0.f, x = 0.f;
+        for (const auto& pt : parts) total += pt.weight;
+        for (const auto& pt : parts) { const float pw = w * pt.weight / total; g.setColour (pt.c); g.fillRect (x, 0.f, pw + 1.f, h); x += pw; }
+        g.setColour (juce::Colours::black.withAlpha (.6f)); g.fillRect (0.f, h, w, 1.f);
+    }
 
     // marchio e sottotitolo
     ui::paintBrand (g, { 18.f, 16.f, 300.f, 34.f }, "LA-91");
